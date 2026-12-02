@@ -18,6 +18,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+// A video file must start with an MP4 box: 4-byte size, then 'ftyp'.
+// Reading only the first 12 bytes keeps the check cheap and offline.
+function looksLikeMp4(path: string): boolean {
+  const head = readFileSync(path).subarray(0, 12);
+  return head.length === 12 && head.subarray(4, 8).toString('ascii') === 'ftyp';
+}
+
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
@@ -38,6 +45,11 @@ for (const name of REQUIRED) {
 }
 if (missing.length > 0) {
   console.error(`entry incomplete, missing or empty: ${missing.join(', ')}`);
+  process.exit(1);
+}
+
+if (!looksLikeMp4(join(BOT_DIR, 'video.mp4'))) {
+  console.error('entry incomplete: video.mp4 is not an MP4 file (missing ftyp box)');
   process.exit(1);
 }
 
